@@ -5,6 +5,25 @@ All notable changes to `@curvet/sdk` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- **Media submits no longer risk a second paid job on retry.** `video`, `audio`
+  and `threeD` `submit()`/`generate()` now send an `Idempotency-Key` (fresh per
+  call, or `options.idempotencyKey`), which the API already honours: a repeat
+  with the same key gets the first request's job instead of a new one. With
+  that in place a timed-out or dropped submit is retried (up to 2 times, same
+  key), and a `409 idempotency_key_in_use` is waited out. Errors thrown from a
+  submit carry `err.idempotencyKey` so a caller can recover the job.
+- `JobTimeoutError`'s message now says the job is still running and how to
+  resume it (`jobs.handle(jobId).wait()`); the README documents this.
+
+### Added
+
+- `image` on `ImageGenerateParams` (edit models) and `VideoGenerateParams`
+  (image-to-video), and `"music"` / `"embedding"` in `ModelCapability`.
+
 ## 0.13.0
 
 - `agency` now addresses the server with whichever credential the client holds:

@@ -9,6 +9,14 @@ export class CurvetError extends Error {
   readonly status?: number;
   readonly requestId?: string;
   readonly raw?: unknown;
+  /**
+   * The `Idempotency-Key` the failed request was sent with, set on errors from
+   * a media submit. When the error does not say the request was refused (a
+   * timeout, a dropped connection, a 5xx) the job may exist anyway: submit
+   * again with `{ idempotencyKey: err.idempotencyKey }` to get its jobId
+   * without starting — and paying for — a second one.
+   */
+  idempotencyKey?: string;
 
   constructor(message: string, opts: CurvetErrorOptions = {}) {
     super(message);
@@ -58,7 +66,12 @@ export class JobFailedError extends CurvetError {
   }
 }
 
-/** An async media job did not finish within the poll timeout. */
+/**
+ * An async media job did not finish within the poll timeout. Only the client
+ * stopped waiting: the job keeps running — and is charged — on the server.
+ * Resume with `curvet.jobs.handle(err.jobId).wait()`; do not resubmit, which
+ * starts a second paid job.
+ */
 export class JobTimeoutError extends CurvetError {
   readonly jobId: string;
   constructor(message: string, jobId: string, opts: CurvetErrorOptions = {}) {

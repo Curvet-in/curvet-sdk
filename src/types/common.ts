@@ -16,6 +16,14 @@ export interface RequestOptions {
   maxRetries?: number;
   /** Extra headers merged into the request. */
   headers?: Record<string, string>;
+  /**
+   * Sent as `Idempotency-Key` on the media submits (video / audio / 3d), which
+   * generate one per call when this is unset. A repeat with the same key —
+   * within 24 h, from any process — gets the job the first request started
+   * instead of starting (and charging) a second one. Pass your own when a
+   * submit may be re-run after a crash, e.g. a key derived from your own task id.
+   */
+  idempotencyKey?: string;
 }
 
 /** Minimal structural type for a fetch Response (keeps the SDK runtime-agnostic). */

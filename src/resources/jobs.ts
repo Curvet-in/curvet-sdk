@@ -65,7 +65,9 @@ export class Job {
     } catch (e) {
       if (e instanceof PollTimeoutError) {
         throw new JobTimeoutError(
-          `Job ${this.id} did not complete within ${timeoutMs}ms`,
+          `Job ${this.id} did not complete within ${timeoutMs}ms. It is still running ` +
+            `(and billed) on the server: resume with jobs.handle("${this.id}").wait() ` +
+            `rather than resubmitting, which would start a second job.`,
           this.id,
         );
       }

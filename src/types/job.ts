@@ -46,6 +46,8 @@ export interface VideoGenerateParams {
   model: ModelId;
   prompt: string;
   mode?: "text_to_video" | "image_to_video";
+  /** Input image for image-to-video models (e.g. wan-2.7-i2v): an https URL or a `data:` URI. */
+  image?: string;
   duration?: number;
   resolution?: string;
   [key: string]: unknown;
