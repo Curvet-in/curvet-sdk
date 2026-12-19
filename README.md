@@ -71,6 +71,8 @@ const img = await curvet.image.generate({
   prompt: "An astronaut riding a unicorn on Mars, cinematic",
   size: "1024x1024", // single field — not width/height
 });
+// Edit models take a source image (https URL or data: URI):
+await curvet.image.generate({ model: "ali-qwen-image-edit-plus", prompt: "make it night", image: dataUri });
 console.log(img.imageUrl);
 ```
 
@@ -98,11 +100,44 @@ if (job.status !== "completed") {
 const status = await curvet.jobs.retrieve(job.jobId!);
 ```
 
+Image-to-video models (e.g. `wan-2.7-i2v`, `wan-3.0`) take an input `image` — an https URL or a `data:` URI:
+
+```ts
+await curvet.video.generate({ model: "wan-2.7-i2v", prompt: "slow push in", image: "https://…/still.png" });
+```
+
+#### Timeouts: resume, don't resubmit
+
+A job keeps running — and is charged — on the server whatever the client does.
+When `generate()` throws `JobTimeoutError`, only your wait ended: resume it by
+id instead of calling `generate()` again, which starts (and bills) a second job.
+
+```ts
+try {
+  return await curvet.video.generate(params, { pollTimeoutMs: 600_000 });
+} catch (err) {
+  if (err instanceof JobTimeoutError) {
+    return await curvet.jobs.handle(err.jobId).wait({ pollTimeoutMs: 600_000 });
+  }
+  throw err;
+}
+```
+
+Each submit also carries an `Idempotency-Key`, so the SDK's own retry of a
+timed-out or dropped POST gets back the job the first attempt started. If the
+submit itself fails (`ConnectionError`, 5xx), the job may exist anyway: submit
+again with `{ idempotencyKey: err.idempotencyKey }` and the server returns that
+job rather than starting another. To survive your own process restarting, pass
+a key you can recompute, e.g. ``{ idempotencyKey: `reel-${taskId}-video` }``
+(keys are kept for 24 hours).
+
 ### Audio & 3D (async, same as video)
 
 ```ts
 const audio = await curvet.audio.generate({ model: "fish-audio", prompt: "Hello there" });
 const mesh = await curvet.threeD.generate({ model: "meshy-3d", prompt: "a ceramic mug" });
+// Music models (capability "music", e.g. lyria-3.5) also go through audio.generate():
+const track = await curvet.audio.generate({ model: "lyria-3.5", prompt: "lo-fi beat, 30s" });
 console.log(audio.mediaUrl, mesh.mediaUrl);
 ```
 
@@ -338,7 +373,9 @@ try {
 | `APIError` | 5xx — upstream error |
 | `ConnectionError` | network failure / timeout |
 | `JobFailedError` | async media job failed (`.jobId`) |
-| `JobTimeoutError` | async job exceeded poll timeout (`.jobId`) |
+| `JobTimeoutError` | async job exceeded poll timeout (`.jobId`) — the job is still running and billed; resume with `jobs.handle(err.jobId).wait()`, don't resubmit |
+
+Errors from a media submit also carry `.idempotencyKey` (see [Timeouts](#timeouts-resume-dont-resubmit)).
 
 `429` and `5xx` (and pre-response network errors) are retried automatically with exponential backoff + jitter, respecting rate-limit resets. `4xx` are never retried.
 
@@ -357,7 +394,7 @@ new Curvet({
 });
 ```
 
-Per-call overrides: every method accepts a final `options` arg (`{ signal, timeout, maxRetries }`; media methods also take `{ pollIntervalMs, pollTimeoutMs, onProgress }`).
+Per-call overrides: every method accepts a final `options` arg (`{ signal, timeout, maxRetries }`; media methods also take `{ pollIntervalMs, pollTimeoutMs, onProgress, idempotencyKey }`).
 
 ## Development
 

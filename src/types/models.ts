@@ -19,7 +19,13 @@ export type ModelType =
  * are indistinguishable in the catalogue, and picking the wrong one fails only
  * at request time.
  */
-export type ModelCapability = "generation" | "transcription" | (string & {});
+export type ModelCapability =
+  | "generation"
+  | "transcription"
+  /** Music generation (e.g. lyria-3.5) — also served by `audio.generate()`. */
+  | "music"
+  | "embedding"
+  | (string & {});
 
 /**
  * Which surface can actually execute a model. `"api"` means an app key reaches
@@ -51,7 +57,7 @@ export interface ModelInfo {
   provider: string;
   credits: number;
   supportsVision?: boolean;
-  /** "generation" | "transcription" — see {@link ModelCapability}. */
+  /** "generation" | "transcription" | "music" | … — see {@link ModelCapability}. */
   capability?: ModelCapability;
   /** Whether a call to this model right now reaches real executor code. */
   available?: boolean;
