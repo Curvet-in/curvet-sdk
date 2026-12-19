@@ -40,10 +40,32 @@ npm run typecheck
 npm test
 npm run build
 
-# Bump (optional). npm version commits and creates the vX.Y.Z tag.
+# Bump (optional). The version commit and its tag are both made here.
 if [ -n "${BUMP}" ]; then
   echo "==> Bumping ${BUMP}..."
-  npm version "${BUMP}" -m "release: v%s"
+
+  # File the "Unreleased" notes under the version they are about to become,
+  # BEFORE committing, so the release commit carries a changelog that matches
+  # what shipped. (Same as @curvet/cli's release script.)
+  NEXT="$(BUMP="${BUMP}" node -p "
+    const [a,b,c] = require('./package.json').version.split('.').map(Number);
+    ({ major: [a+1,0,0], minor: [a,b+1,0], patch: [a,b,c+1] }[process.env.BUMP] || []).join('.')
+  ")"
+  if [ -n "${NEXT}" ] && grep -q '^## Unreleased' CHANGELOG.md; then
+    # Only the FIRST occurrence.
+    awk -v ver="## ${NEXT}" '
+      !done && /^## Unreleased$/ { print ver; done=1; next }
+      { print }
+    ' CHANGELOG.md > CHANGELOG.md.tmp && mv CHANGELOG.md.tmp CHANGELOG.md
+    echo "==> Filed CHANGELOG 'Unreleased' under ${NEXT}"
+  fi
+
+  # `npm version` refuses a dirty tree, and the changelog edit above makes it
+  # dirty, so bump without committing and make ONE release commit here
+  # (manifest, lockfile and changelog together). The tag is applied below.
+  npm version "${BUMP}" --no-git-tag-version >/dev/null
+  git add package.json package-lock.json CHANGELOG.md
+  git commit -m "release: v$(node -p "require('./package.json').version")"
 fi
 
 VERSION="v$(node -p "require('./package.json').version")"
